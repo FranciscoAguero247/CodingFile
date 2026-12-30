@@ -1,6 +1,7 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "Student.h"
@@ -29,13 +30,12 @@ bool LoadUsers(const std::string& filename, std::vector<RegisteredUser>& users) 
             continue;
         }
         std::istringstream iss(line);
-        std::string u_name, u_salt, u_hash;
+        std::string u_name, u_hash;
         if (std::getline(iss, u_name, ':') &&
-            std::getline(iss, u_salt, ':') &&
             std::getline(iss, u_hash) &&
-            !u_name.empty() && !u_salt.empty() && !u_hash.empty()) {
+            !u_name.empty() && !u_hash.empty()) {
             RegisteredUser user;
-            user.SetStoredRecord(u_name, u_salt, u_hash);
+            user.SetStoredRecord(u_name, u_hash);
             users.push_back(user);
         }
     }
@@ -87,7 +87,12 @@ int main() {
             }
 
             RegisteredUser new_user;
-            new_user.SetCredentials(name, password);
+            try {
+                new_user.SetCredentials(name, password);
+            } catch (const std::exception& ex) {
+                std::cout << "Error hashing password: " << ex.what() << '\n';
+                return 1;
+            }
 
             std::ofstream out_file(filename, std::ios::app);
             if (!out_file.is_open()) {
@@ -95,13 +100,16 @@ int main() {
                 return 1;
             }
 
-            out_file << new_user.GetUserName() << ':'
-                     << new_user.GetSalt() << ':'
-                     << new_user.GetPasswordHash() << '\n';
+            out_file << new_user.GetUserName() << ':' << new_user.GetPasswordHash() << '\n';
             out_file.flush();
-
-            if (!out_file.good()) {
+            if (out_file.fail()) {
                 std::cout << "Error writing account data to disk.\n";
+                return 1;
+            }
+
+            out_file.close();
+            if (out_file.fail()) {
+                std::cout << "Error closing credentials file.\n";
                 return 1;
             }
 
