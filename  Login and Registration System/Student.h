@@ -7,19 +7,19 @@ class RegisteredUser{
     private:
     std::string user_name, password;
     public:
-    void SetUserName(std::string un){
-        std::string user_name = un;
+    void SetUserName( const std::string un){
+        user_name = un;
     }
 
     std::string GetUserName(){
         return user_name;
     }
 
-    void SetPassword(std::string psswrd){
-        std::string password = psswrd;
+    void SetPassword(const std::string psswrd){
+        password = psswrd;
     }
 
-    std::string GetPassword(){
+    std::string GetPassword() const{
         return password;
     }
 
