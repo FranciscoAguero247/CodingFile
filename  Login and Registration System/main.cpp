@@ -1,91 +1,139 @@
 #include <iostream>
 #include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
 #include "Student.h"
 
-bool LoadUserCredentials(RegisteredUser &user) {
-    std::ifstream UserFile("User's Login Credentials.txt");
-    if (!UserFile.is_open()) {
-        return false; // File doesn't exist or can't be opened
-    }
+namespace {
 
-    std::string name, password;
-    if (std::getline(UserFile, name) && std::getline(UserFile, password)) {
-        user.SetUserName(name);
-        user.SetPassword(password);
-        UserFile.close();
-        return true; // Successfully loaded credentials
+bool ReadNonEmptyToken(const std::string& prompt, std::string& out) {
+    std::cout << prompt << '\n';
+    if (!(std::cin >> out) || out.empty()) {
+        std::cout << "Invalid or empty input.\n";
+        return false;
     }
-
-    UserFile.close();
-    return false; // Failed to read credentials
+    return true;
 }
 
-int main()
-{
-    const std::string filename = "User's Login Credentials.txt";
-    std::string name, users_password;
-    int selection = 0;
-    RegisteredUser User1;
-
-    std::cout << "Select from the list below\n";
-    std::cout << "1. Create an account\n2. Login\n Type in a number\n";
-    if(!(std::cin >> selection)) {
-        std::cerr << "Invalid input. Please enter a number.\n";
-        return 1; // Exit with error
+bool LoadUsers(const std::string& filename, std::vector<RegisteredUser>& users) {
+    users.clear();
+    std::ifstream in_file(filename);
+    if (!in_file.is_open()) {
+        return false;
     }
 
-    switch(selection){
+    std::string line;
+    while (std::getline(in_file, line)) {
+        if (line.empty()) {
+            continue;
+        }
+        std::istringstream iss(line);
+        std::string u_name, u_salt, u_hash;
+        if (std::getline(iss, u_name, ':') &&
+            std::getline(iss, u_salt, ':') &&
+            std::getline(iss, u_hash) &&
+            !u_name.empty() && !u_salt.empty() && !u_hash.empty()) {
+            RegisteredUser user;
+            user.SetStoredRecord(u_name, u_salt, u_hash);
+            users.push_back(user);
+        }
+    }
+    return true;
+}
+
+const RegisteredUser* FindUser(const std::vector<RegisteredUser>& users, const std::string& target_name) {
+    for (const auto& user : users) {
+        if (user.GetUserName() == target_name) {
+            return &user;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+int main() {
+    const std::string filename = "Users.db";
+    int selection = 0;
+
+    std::cout << "Select from the list below\n";
+    std::cout << "1. Create an account\n2. Login\nType in a number\n";
+    if (!(std::cin >> selection)) {
+        std::cout << "Incorrect selection\n";
+        return 1;
+    }
+
+    switch (selection) {
         case 1: {
+            std::string name, password;
             std::cout << "Welcome, let's create an account\n";
-            std::ofstream UserFile(filename);
-            if (!UserFile.is_open()) {
-                std::cerr << "Error opening file for writing.\n";
-                return 1; // Exit with error
+            if (!ReadNonEmptyToken("Create a username (no spaces or colons):", name)) {
+                return 1;
+            }
+            if (name.find(':') != std::string::npos) {
+                std::cout << "Username cannot contain ':'.\n";
+                return 1;
+            }
+            if (!ReadNonEmptyToken("Create a password (no spaces):", password)) {
+                return 1;
             }
 
-            std::cout << "Create a username\n";
-            std::cin >> name;
-            UserFile << name << '\n';
-            User1.SetUserName(name);
+            std::vector<RegisteredUser> existing_users;
+            LoadUsers(filename, existing_users);
+            if (FindUser(existing_users, name) != nullptr) {
+                std::cout << "Username already exists.\n";
+                return 1;
+            }
 
-            std::cout << "Create a password\n";
-            std::cin >> users_password;
-            UserFile << users_password << '\n';
-            User1.SetPassword(users_password);
+            RegisteredUser new_user;
+            new_user.SetCredentials(name, password);
 
-            UserFile.close();
+            std::ofstream out_file(filename, std::ios::app);
+            if (!out_file.is_open()) {
+                std::cout << "Error opening credentials file for writing.\n";
+                return 1;
+            }
+
+            out_file << new_user.GetUserName() << ':'
+                     << new_user.GetSalt() << ':'
+                     << new_user.GetPasswordHash() << '\n';
+            out_file.flush();
+
+            if (!out_file.good()) {
+                std::cout << "Error writing account data to disk.\n";
+                return 1;
+            }
+
+            std::cout << "Account created.\n";
             break;
         }
         case 2: {
-            if (!LoadUserCredentials(User1)) {
-                std::cerr << "No account found. Please create an account first.\n";
-                return 1; // Exit with error
+            std::vector<RegisteredUser> users;
+            if (!LoadUsers(filename, users) || users.empty()) {
+                std::cout << "No saved accounts found. Please create an account first.\n";
+                return 0;
             }
-            std::cout << "Enter your username\n";
-            std::cin >> name;
-            std::cout << "Enter your password\n";
-            std::cin >> users_password;
-            if(name == User1.GetUserName() && users_password == User1.GetPassword()){
+
+            std::string name, password;
+            if (!ReadNonEmptyToken("Enter your username:", name) ||
+                !ReadNonEmptyToken("Enter your password:", password)) {
+                return 1;
+            }
+
+            const RegisteredUser* matched = FindUser(users, name);
+            if (matched != nullptr && matched->VerifyPassword(password)) {
                 std::cout << "Welcome...You're in\n";
-                std::ifstream ReadFile(filename);
-                if (!ReadFile.is_open()) {
-                    std::cerr << "Error opening file for reading.\n";
-                    return 1; // Exit with error
-                }
-                std::string read_text;
-                while (std::getline(ReadFile, read_text)) {
-                    std::cout << read_text << '\n';
-                }
-                ReadFile.close();
-            }
-            else{
+            } else {
                 std::cout << "Incorrect username or password\n";
             }
-        break;
+            break;
+        }
+        default: {
+            std::cout << "Incorrect selection\n";
+            return 1;
+        }
     }
-    default:{
-        std::cout <<"Incorrect selection";
-        break;}
-    }
+
     return 0;
 }
