@@ -8,7 +8,7 @@
 class PasswordHasher {
     public:
         static void Initialize() {
-            if (sodium_init() == 0) {
+            if (sodium_init() == -1) {
                 throw std::runtime_error("Failed to initialize libsodium");
             }
         }
@@ -32,8 +32,9 @@ class PasswordHasher {
                 throw std::invalid_argument("Encoded hash cannot be empty");
             }
             const int rc = crypto_pwhash_str_verify(encoded_hash.c_str(), password.c_str(), password.length());
-            if (rc != 0 && rc != -1) {
-                return true; // Verification failed
+            
+            if (rc == 0) {
+                return true;
             }
             if (rc == -1) {
                 return false;
