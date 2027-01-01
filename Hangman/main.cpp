@@ -1,91 +1,90 @@
 #include <iostream>
 #include <fstream>
+#include <string>
 
 using namespace std;
 
+
+void drawGallows(int wrongGuesses) {
+    string head = (wrongGuesses >= 1) ? " O " : "  ";
+    string body = (wrongGuesses >= 2) ? " | " : "  ";
+    string leftArm = (wrongGuesses >= 3) ? "/" : " ";
+    string rightArm = (wrongGuesses >= 4) ? "\\" : " ";
+    string leftLeg = (wrongGuesses >= 5) ? "/" : " ";
+    string rightLeg = (wrongGuesses >= 6) ? "\\" : " ";
+
+    cout << " -----\n";
+    cout << " |   |\n";
+    cout << " |   " << head << "\n";
+    cout << " |  " << leftArm << body << rightArm << "\n";
+    cout << " |  " << leftLeg << " " << rightLeg << "\n";
+    cout << " |\n";
+    cout << " |______\n"; 
+}
+
+
 int main()
 {
-    string myText;
-    char letter;
+    ofstream outfile;
+    outfile.open("Word Spelling.txt");
+
+    outfile << "account";
+    outfile.close();
+    
+    string word;
+
+    ifstream inFile("Word Spelling.txt");
+    getline(inFile, word);
+    inFile.close();
+
+    if(word.empty()) {
+        cerr << "Error: The file is empty." << endl;
+        return 1;
+    }
+    
+    string revealed(word.length(), '_');
+    const int maxWrongGuesses = 6;
+    int wrongGuesses = 0;
 
     cout << "I am thinking of thing that holds money in a safe place\nWhat thing am I thinking?\n";
-    cout << "Enter a letter and press enter\n";
-    cin >> letter;
 
-    ofstream Myfile("Word Spelling.txt");
+    while(wrongGuesses < maxWrongGuesses && revealed != word) {
+        drawGallows(wrongGuesses);
 
-    Myfile << "account";
-    Myfile.close();
+        cout << "Word: ";
+        for(char c : revealed) {
+            cout << c << " ";
+        }
+        cout << "\nGuesses left: " << (maxWrongGuesses - wrongGuesses) << "\n";
+        cout << "Enter a letter: ";
 
-    ifstream MyReadFile("Word Spelling.txt");
-
-    while(getline(MyReadFile, myText)){
-         myText;
-    }
-    MyReadFile.close();
-
-    char* word = &myText[0];//converts string to char using the address of the varable mytext with pointers
-
-//create a logic that goes throgh the array and compares the user's input with the values in the array.
-//Then use an if stament to determine it adds a line to the hang or a letter to the correctly guessed letters
-
-    char temp[6] = {' ' ,' ' ,' ' ,' ' ,' ' ,' '};
-
-    string man[4][7] = {
-    {" ", " ", " ", " ", " ", " ", "|"},//
-    {" ", " ", " ", " ", " ", " ", "|"},
-    {" ", " ", " ", " ", " ", " ", "|"},
-    {" ", " ", " ", " ", " ", " ", "|"}
-
-    };
-    cout << "  -----" << endl;
-    cout << "  |   |" << endl;
-
-        for(int i = 0; i < 4; i++){
-            cout << "\n";
-            if(letter != word[0]){
-                man[0][2] = "|";
-                continue;
-            }else if(letter != word[1]){
-                man[1][2] = "o";
-            }else if(letter != word[2]){
-                man[2][1] = "/";
-            }else if(letter != word[3]){
-                man[2][2] = "|";
-            }else if(letter != word[4]){
-                man[2][3] = "\\";
-            }else if(letter != word[5]){
-                man[3][1] = "/";
-            }else if(letter != word[6]){
-                man[3][3] = "\\";
-            }
-                for(int j = 0; j < 7; j++){
-                    cout << man[i][j];
-                }
+        char guess;
+        if(!(cin >> guess)) {
+            cerr << "Error: Invalid input. Please enter a single letter." << endl;
+            cin.clear(); // Clear the error flag
+            cin.ignore(10000, '\n'); // Discard invalid input
+            continue; // Prompt for input again
         }
 
-    cout << "\n      ----" << endl;
-
-    if(letter == word[0] || letter == word[1] || letter == word[2] || letter == word[3] || letter == word[4] || letter == word[5] || letter == word[6]){
-        cout << "right\n";
-        for(int i = 0; i < 6; i++ ){
-            cout << temp[i];
-            if(letter == word[0]){
-                temp[0]= letter;
-            }else if(letter == word[1]){
-                temp[1] = letter;
-            }else if(letter == word[2]){
-                temp[2] = letter;
-            }else if(letter == word[3]){
-                temp[3] = letter;
-            }else if(letter == word[4]){
-                temp[4] = letter;
-            }else if(letter == word[5]){
-                temp[5] = letter;
-            }else if(letter == word[6]){
-                temp[6] = letter;
+        bool correctGuess = false;
+        for(size_t i = 0; i < word.length(); ++i) {
+            if(word[i] == guess) {
+                revealed[i] = guess;
+                correctGuess = true;
             }
+        }
+        if(correctGuess) {
+            cout << "Good guess!\n";
+        } else {
+            cout << "Wrong guess!\n";
+        }
     }
+
+    drawGallows(wrongGuesses);
+    if(revealed == word) {
+        cout << "Congratulations! You've guessed the word: " << word << "\n";
+    } else {
+        cout << "Sorry, you've run out of guesses. The word was: " << word << "\n";
     }
     return 0;
 }
